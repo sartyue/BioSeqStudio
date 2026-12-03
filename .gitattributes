@@ -1,0 +1,5 @@
+﻿# 统一换行：源码入库用 LF，Windows 下检出保持原样，避免整文件 diff
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.jar binary

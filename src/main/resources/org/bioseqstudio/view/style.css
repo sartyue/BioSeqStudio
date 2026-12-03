@@ -1,0 +1,1642 @@
+/*
+ * BioSeqStudio 全局样式表 —— 「碱基荧光」设计系统（深色版）
+ *
+ * 与 Ardot 设计稿 / Web 演示版（BioSeqStudio-UI.html）的 Tokens 一一对应：
+ *   · 深色科研底：bg-deep #0A0D14 / panel #0F141F / card #141C29 / elevated #1A2433；
+ *   · 主角是 ATGC 长串，四碱基色（A绿 #4ADE80 / T红 #F77070 / G蓝 #61A6FA / C黄 #FACC14）
+ *     与 BioChartBuilder.BASE_COLORS 同源，改色要两处同步；
+ *   · UI 强调色是荧光绿 #3DFF8C —— 凝胶电泳在紫外灯下的荧光记忆；
+ *   · 字体双轨制：界面"人话"用雅黑，凡"数据"（序列/日志/计数）一律等宽。
+ *
+ * 动效说明：JavaFX CSS 不支持 transition，动效在 MainController 里用
+ * Transition/Timeline 实现，本表只负责静态视觉。
+ *
+ * ⚠️ 两个踩过的坑（实测记录，别删）：
+ *
+ * 1) 查表颜色（looked-up color）必须定义在能匹配到节点的选择器上。
+ *    Web 写法 `:root { ... }` 是伪类，JavaFX 不支持 —— 写了不报语法错，
+ *    但引用时会抛 ClassCastException（String 无法转 Paint），表现为颜色全失效。
+ *    正确写法是用 `.root`（Scene 根节点自带该类），这里与 `.root-pane` 都写上。
+ *
+ * 2) 标签页的内边距必须加在 `.tab` 上，不能加在 `.tab-label` 上。
+ *    给 label 加纵向 padding 时 Tab 头部高度不会跟着长，文字会被裁掉。
+ */
+
+.root, .root-pane {
+    /* 界面人话字体：雅黑 UI（非 Windows 平台自动回退） */
+    -fx-font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
+    /* 数据字体：等宽（Windows 10+ 有 Cascadia） */
+    -fx-font-mono: "Cascadia Mono", "Consolas", "Courier New", monospace;
+
+    /* 深色科研底（与设计稿 Tokens 同值） */
+    -bg-page: #0a0d14;
+    -bg-panel: #0f141f;
+    -bg-surface: #141c29;
+    -bg-elevated: #1a2433;
+
+    /* 边框（常规 / 强调级） */
+    -border: #1f293b;
+    -border-strong: #2b3b52;
+
+    /* 文本：冷调浅字（主 / 次 / 弱）
+     * -text-faint 原为 #5c6b80，在 -bg-page 上只有 3.58:1，12px 小字不达 WCAG AA；
+     * 提到 #7a879b 后为 5.3:1，仍明显弱于 -text-muted（7.4:1），层级关系不变。 */
+    -text-main: #e8edf5;
+    -text-muted: #94a1b5;
+    -text-faint: #7a879b;
+    /* 禁用态专用：不用透明度降级（opacity 0.4 会把文字压到 3.3:1），
+     * 这个色在 -bg-page 上 6.6:1，读得出"现在不能点"但不刺眼 */
+    -text-disabled: #8593a6;
+
+    /* UI 强调色：荧光绿（电泳胶紫外荧光的记忆） */
+    -accent: #3dff8c;
+    -accent-hover: #6bffa8;
+    -accent-pressed: #21d973;
+    -accent-soft: #12301f;
+    /* 强调色的描边层级：选中态按钮的边框用它，比 -accent 暗一档，不抢主体 */
+    -accent-line: #2c6b48;
+    /* 四碱基色（与 BioChartBuilder.BASE_COLORS 同源，改色要两处同步） */
+    -base-a: #4ade80;   /* A 腺嘌呤 —— 荧光绿 */
+    -base-t: #f77070;   /* T 胸腺嘧啶 —— 荧光红 */
+    -base-g: #61a6fa;   /* G 鸟嘌呤 —— 荧光蓝 */
+    -base-c: #facc14;   /* C 胞嘧啶 —— 荧光黄 */
+}
+
+/* ============ 根容器 ============ */
+.root-pane {
+    -fx-background-color: -bg-page;
+}
+
+/* ============ 色盲友好配色（菜单：视图 → 色盲友好配色） ============
+ * 默认的 A 绿 / T 红在红绿色盲（deuteranopia）下亮度对比只有约 1.6:1，
+ * 几乎无法区分。启用后改用 Okabe-Ito 色板（色觉无障碍领域常用方案）：
+ *   A 天蓝 / T 橙 / G 蓝绿 / C 紫红——四色在红绿色盲模拟下仍彼此可分，
+ *   且对深底对比度都在 5.7:1 以上。
+ * 这里只覆盖 -base-* 四个查表色，序列视图与工具栏图例自动跟随；
+ * 统计图表用的是 AWT Color（BioChartBuilder），由控制器同步切换并重绘。
+ */
+.root-pane.colorblind-safe {
+    -base-a: #56b4e9;
+    -base-t: #e69f00;
+    -base-g: #009e73;
+    -base-c: #cc79a7;
+}
+
+/* ============ 菜单栏 ============ */
+/* 菜单栏不再画自己的底线：它与下面的工具栏同属"命令区"，
+ * 两条 1px 线上下夹着会让顶部看起来像三层盒子。 */
+.menu-bar {
+    -fx-background-color: -bg-panel;
+    -fx-padding: 2 6 2 6;
+}
+
+.menu-bar > .container > .menu-button {
+    -fx-padding: 5 10 5 10;
+    -fx-background-radius: 6;
+}
+
+.menu-bar > .container > .menu-button:hover,
+.menu-bar > .container > .menu-button:focused,
+.menu-bar > .container > .menu-button:showing {
+    -fx-background-color: -accent-soft;
+}
+
+.menu-bar > .container > .menu-button > .label {
+    -fx-text-fill: -text-muted;
+}
+
+.menu-bar > .container > .menu-button:hover > .label,
+.menu-bar > .container > .menu-button:showing > .label {
+    -fx-text-fill: -accent;
+}
+
+/* 下拉菜单：深色圆角面板 + 悬浮高亮 */
+.context-menu {
+    -fx-background-color: -bg-elevated;
+    -fx-background-radius: 8;
+    -fx-border-color: -border-strong;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 6;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 16, 0, 0, 4);
+}
+
+.menu-item {
+    -fx-background-radius: 6;
+    -fx-padding: 6 14 6 10;
+}
+
+.menu-item > .label {
+    -fx-text-fill: -text-main;
+}
+
+.menu-item:focused {
+    -fx-background-color: -accent-soft;
+}
+
+.menu-item:focused > .label {
+    -fx-text-fill: -accent;
+}
+
+/* ============ 工具栏 ============ */
+.tool-bar {
+    -fx-background-color: -bg-panel;
+    -fx-border-color: -border;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 8 12 8 12;
+    -fx-spacing: 8;
+}
+
+/* 弹簧：把右侧的碱基图例推到工具栏最右 */
+.tool-spring {
+    -fx-max-width: infinity;
+}
+
+/*
+ * 碱基图例（工具栏右侧）：四个字母色票，颜色即图表里 A/T/G/C 的颜色。
+ * 亮色底配深字（与设计稿一致），等宽粗体字母本身就是序列内容的最小单元。
+ */
+.base-chip {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #0a0d14;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-padding: 2 9 3 9;
+    -fx-alignment: center;
+}
+
+.base-chip.base-a { -fx-background-color: -base-a; }
+.base-chip.base-t { -fx-background-color: -base-t; }
+.base-chip.base-g { -fx-background-color: -base-g; }
+.base-chip.base-c { -fx-background-color: -base-c; }
+
+/* ============ 按钮：深色底 + 圆角 + 悬浮反馈 ============ */
+.button {
+    -fx-background-color: -bg-elevated;
+    -fx-text-fill: -text-main;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-border-color: -border-strong;
+    -fx-border-width: 1;
+    -fx-padding: 6 16 6 16;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: #223042;
+    -fx-border-color: -accent;
+    -fx-text-fill: -accent;
+}
+
+.button:pressed {
+    -fx-background-color: -bg-panel;
+}
+
+.button:focused {
+    -fx-border-color: -accent;
+}
+
+/* 主操作按钮（导入）：实心荧光绿 + 深字（与设计稿「运行分析」一致） */
+.btn-primary {
+    -fx-background-color: -accent;
+    -fx-text-fill: #06180d;
+    -fx-border-color: -accent;
+    -fx-font-weight: bold;
+    -fx-effect: dropshadow(gaussian, rgba(61, 255, 140, 0.25), 8, 0, 0, 2);
+}
+
+.btn-primary:hover {
+    -fx-background-color: -accent-hover;
+    -fx-border-color: -accent-hover;
+    -fx-text-fill: #06180d;
+}
+
+.btn-primary:pressed {
+    -fx-background-color: -accent-pressed;
+}
+
+/* 按钮：图标与文字之间留 7px，图标尺寸由 SVGPath 自身决定 */
+.button {
+    -fx-graphic-text-gap: 7;
+}
+
+/* 禁用态：以前用 opacity 0.4 —— 0.4 的透明把文字压到 3.3:1（低于 WCAG AA），
+ * 空态时「翻译 / GC 含量 / 比对 / 建树」四个按钮变成看不清的灰块。
+ * 改为专用 token：底色压暗、边框保留、文字用 -text-disabled，图标单独降一档，
+ * 用户仍能读出"这是现在不能点的"，而不是"这里坏了"。 */
+.button:disabled {
+    -fx-opacity: 1;
+    -fx-background-color: #121a26;
+    -fx-border-color: #1f293b;
+    -fx-text-fill: -text-disabled;
+    -fx-cursor: default;
+    -fx-effect: none;
+}
+
+.button:disabled .icon,
+.button:disabled .icon-strong {
+    -fx-stroke: #4d5a6b;
+}
+
+/* ============ 左侧资源树 ============ */
+.tree-view {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 6 4 6 4;
+    -fx-border-width: 0;
+    -fx-fixed-cell-size: 30;
+}
+
+.tree-cell {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-padding: 5 8 5 6;
+    -fx-text-fill: -text-muted;
+}
+
+/* 悬停与选中必须是两种能分辨的状态：
+ * 之前 hover 和 :selected 都是 -bg-elevated，选中只是把字加粗，
+ * 用户看不出"我到底选了谁"（CSS 注释写着"荧光绿暗底"，其实没实现）。 */
+.tree-cell:hover {
+    -fx-background-color: rgba(232, 237, 245, 0.05);
+}
+
+/* 树节点选中：荧光绿暗底 + 左侧 3px 高亮条 + 主字色 */
+.tree-view .tree-cell:selected {
+    -fx-background-color: -accent-soft;
+    -fx-text-fill: -accent;
+    -fx-font-weight: bold;
+    -fx-border-color: transparent transparent transparent -accent;
+    -fx-border-width: 0 0 0 3;
+}
+
+.tree-cell > .tree-disclosure-node > .arrow {
+    -fx-background-color: -text-faint;
+}
+
+/* TitledPane（项目资源树外框）标题样式 */
+.titled-pane {
+    -fx-border-width: 0;
+}
+
+.titled-pane > .title {
+    -fx-background-color: -bg-panel;
+    -fx-background-radius: 0;
+    -fx-border-color: -border;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 7 10 7 12;
+    -fx-font-weight: bold;
+}
+
+.titled-pane > .title > .text {
+    -fx-fill: -text-main;
+}
+
+.titled-pane > .content {
+    -fx-background-color: -bg-panel;
+    -fx-border-width: 0;
+}
+
+/* ============ 中央 TabPane ============ */
+.tab-pane > .tab-header-area {
+    -fx-padding: 8 10 0 10;
+}
+
+.tab-pane > .tab-header-area > .tab-header-background {
+    -fx-background-color: -bg-panel;
+    -fx-border-color: -border;
+    -fx-border-width: 0 0 1 0;
+}
+
+/* 标签头：内边距加在这里（不是 .tab-label），否则文字会被裁掉 */
+.tab-pane > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6 6 0 0;
+    -fx-padding: 8 20 8 20;
+    -fx-background-insets: 0;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab .tab-label {
+    /* 未选中标签用 -text-muted 而不是 -text-faint：Tab 是主导航，
+     * 弱化到需要凑近看就失去了"可发现"的意义。 */
+    -fx-text-fill: -text-muted;
+    -fx-font-size: 13px;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab:hover {
+    -fx-background-color: rgba(232, 237, 245, 0.04);
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: -bg-page;
+    /* 顶部一条荧光绿，明确"当前是这一页" */
+    -fx-border-color: -accent transparent transparent transparent;
+    -fx-border-width: 2 0 0 0;
+}
+
+.tab-pane > .tab-header-area > .headers-region > .tab:selected .tab-label {
+    -fx-text-fill: -text-main;
+    -fx-font-weight: bold;
+}
+
+/* 去掉 modena 默认的选中描边与焦点虚线框 */
+.tab-pane > .tab-header-area > .headers-region > .tab:selected .focus-indicator {
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
+
+/* 内容区：与标签头衔接、去掉默认内边距 */
+.tab-pane > .tab-content-area {
+    -fx-background-color: -bg-page;
+    -fx-padding: 0;
+}
+
+
+/* 单页签折叠（Controller 给 analysisTabPane 加/去 solo 类）：
+ * 只有一个"序列文本"时，40px 的页签条不提供任何选择，只是顶部多一层装饰。
+ * 出了翻译/比对结果自动展开，页签条回来。 */
+.tab-pane.solo > .tab-header-area {
+    -fx-pref-height: 0;
+    -fx-min-height: 0;
+    -fx-max-height: 0;
+    -fx-padding: 0;
+    -fx-opacity: 0;
+}
+.tab-pane {
+    -fx-tab-min-height: 34;
+}
+
+/* ============ 内容容器（图表页 / 进化树页）============ */
+.view-container {
+    -fx-padding: 14;
+    -fx-background-color: -bg-page;
+}
+
+.placeholder-label {
+    -fx-text-fill: -text-faint;
+    -fx-font-size: 13px;
+}
+
+/* ============ 空态引导卡（首次启动 / 序列仓库为空）============
+ * 背景必须不透明：它盖在 SequenceTextView 之上，透出来会串味。
+ * 排版刻意克制——一个品牌符号、一句主张、两个动作、一行快捷键，
+ * 不再堆功能列表（功能在菜单里，空态只负责"下一步做什么"）。
+ */
+.welcome-pane {
+    -fx-background-color: -bg-page;
+}
+
+/* 空态顶部的四色碱基符号：比工具栏图例大一号，作为品牌记号 */
+.base-chip-lg {
+    -fx-font-size: 15px;
+    -fx-padding: 4 12 5 12;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+}
+
+.welcome-title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -text-main;
+}
+
+.welcome-desc {
+    -fx-font-size: 13px;
+    -fx-text-fill: -text-muted;
+    -fx-line-spacing: 3px;
+}
+
+.welcome-btn {
+    -fx-padding: 8 20 8 20;
+}
+
+/* 次要动作：幽灵按钮，不与主按钮抢注意力 */
+.welcome-btn-ghost {
+    -fx-background-color: transparent;
+    -fx-border-color: -border-strong;
+    -fx-border-width: 1;
+    -fx-text-fill: -text-muted;
+    -fx-padding: 8 20 8 20;
+}
+
+.welcome-btn-ghost:hover {
+    -fx-background-color: -accent-soft;
+    -fx-border-color: -accent;
+    -fx-text-fill: -accent;
+}
+
+/* 快捷键提示：12px 小字，用 -text-muted（-text-faint 在此尺寸对比度不足） */
+.welcome-shortcut {
+    -fx-font-size: 12px;
+    -fx-text-fill: -text-muted;
+}
+
+/* 图表工具条：面板底 + 下边界 */
+.chart-toolbar {
+    -fx-background-color: -bg-panel;
+    -fx-border-color: -border;
+    -fx-border-width: 0 0 1 0;
+}
+
+/* 内容卡片：卡片底 + 圆角 + 细边框（图表容器与进化树容器共用） */
+/* 主视觉区（序列文本）刻意"不画卡片"：它没有底色块、没有描边，
+ * 序列本身就浮在页面上。整屏只有 dock 与右栏是"卡片"，
+ * 层级因此变成：序列（主角）> dock（产出）> 右栏（辅助）。
+ * 以前三块都套卡片边框，读者不知道该先看哪里。 */
+.content-card {
+    -fx-background-color: transparent;
+}
+
+/* 辅助说明文字 */
+.hint-label {
+    -fx-text-fill: -text-faint;
+    -fx-font-size: 12px;
+}
+
+/* 进化树画布的滚动容器：ScrollPane 默认是白底，深色主题下会炸出一块刺眼白 */
+.tree-scroll,
+.tree-scroll > .viewport {
+    -fx-background-color: -bg-page;
+}
+
+/* ============ 文本域 ============ */
+.text-area {
+    -fx-background-color: -bg-surface;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-border-color: -border;
+    -fx-border-width: 1;
+    -fx-padding: 2;
+    -fx-text-fill: -text-main;
+}
+
+.text-area:focused {
+    -fx-border-color: -accent;
+}
+
+/* 选区高亮：荧光绿半透明（与设计稿一致） */
+.text-area .selection {
+    -fx-fill: rgba(61, 255, 140, 0.30);
+}
+
+/* 通用文本内容（比对结果、翻译产物等动态标签页） */
+.text-area .content {
+    -fx-background-color: -bg-surface;
+    -fx-background-radius: 8;
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 13px;
+    -fx-line-spacing: 2px;
+}
+
+/*
+ * 序列文本页（Tab 1）：SequenceTextView 四色视图——软件主角。
+ * 底色用最深的 -bg-page（编辑器视口语义），等宽 15px、松行距。
+ * 注意：JavaFX 的 looked-up 颜色只有放进 .root 才对 Text/Label 的
+ * -fx-fill/-fx-text-fill 生效，这里直接复用 .root 里已定义的 -base-*。
+ */
+.seq-view {
+    -fx-background-color: -bg-page;
+    -fx-padding: 12 8 12 8;
+}
+
+/* ListView 本体透明，让编辑器底色透出来。
+ * 只设 background 不够：Modena 皮肤还会画一层 box-border 与内边距，
+ * 序列区就会出现一个"什么都不是"的方框（把主视觉区框住，很抢眼）。 */
+.seq-view .list-view {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-fixed-cell-size: 30;
+}
+
+.seq-view .list-view:focused {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.seq-view .list-cell {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-border-width: 0;
+}
+
+/* 空态提示 */
+.seq-view .seq-hint {
+    -fx-text-fill: -text-faint;
+    -fx-font-size: 13px;
+}
+
+/* 行容器：行号列 + 碱基段 */
+.seq-line {
+    -fx-padding: 2 12 2 12;
+}
+
+/* 粘性头信息区（FASTA 头 + 元信息），不随序列滚动。
+   左内边距 = .seq-line 的 12 + 行号列 60 + 间距 8 = 80，与序列文字左对齐 */
+.seq-header {
+    -fx-padding: 6 12 4 80;
+    -fx-spacing: 1;
+}
+
+/* 列标尺行：复用 .seq-line 的左右内边距（12），底部一条细分隔线收口 */
+.seq-ruler {
+    -fx-padding: 0 12 2 12;
+    -fx-border-color: transparent transparent -border transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+/* 标尺数字：必须与 .seq-run 同字体同字号，
+   等宽下一字符一列，标尺才能压准碱基列（改字号会整体错位） */
+.seq-view .seq-ruler-text {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 15px;
+    -fx-text-fill: -text-faint;
+    -fx-padding: 0;
+}
+
+/* ============ 翻译轨道（氨基酸轨道）============ */
+
+/* 轨道控制条：开关 + 读框 1/2/3 + 说明，仅 DNA 序列显示 */
+.track-bar {
+    -fx-padding: 6 12 6 12;
+    -fx-border-color: transparent transparent -border transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.track-bar .track-btn {
+    -fx-background-color: -bg-elevated;
+    -fx-background-radius: 5;
+    -fx-border-color: -border;
+    -fx-border-radius: 5;
+    -fx-text-fill: -text-muted;
+    -fx-font-size: 12px;
+    -fx-padding: 3 10 3 10;
+    -fx-cursor: hand;
+}
+
+.track-bar .track-btn:selected {
+    -fx-background-color: -accent-soft;
+    -fx-border-color: -accent-line;
+    -fx-text-fill: -accent;
+}
+
+.track-bar .track-frame-btn {
+    -fx-background-color: transparent;
+    -fx-background-radius: 4;
+    -fx-border-color: -border;
+    -fx-border-radius: 4;
+    -fx-text-fill: -text-muted;
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 12px;
+    -fx-padding: 3 9 3 9;
+    -fx-cursor: hand;
+}
+
+.track-bar .track-frame-btn:selected {
+    -fx-background-color: -accent-soft;
+    -fx-border-color: -accent-line;
+    -fx-text-fill: -accent;
+}
+
+.track-bar .track-label {
+    -fx-text-fill: -text-faint;
+    -fx-font-size: 12px;
+}
+
+/* 轨道行：只留底部一点点留白，画布本身是透明的 */
+.seq-view .seq-track-line {
+    -fx-padding: 0 12 2 12;
+}
+
+/* 显示轨道时行高从 30 → 46：
+ * 碱基行约 24 + 间距 1 + 轨道画布 16 + 底部留白 2 ≈ 43，留 3px 余量防裁切 */
+.seq-view .seq-list.tracked {
+    -fx-fixed-cell-size: 46;
+}
+
+/* 行首行号：小号等宽、右对齐、弱化灰 */
+.seq-view .seq-row-num {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 12px;
+    -fx-text-fill: -text-faint;
+    -fx-alignment: center-right;
+    -fx-padding: 2 8 0 0;
+}
+
+/* 头信息/元信息行（FASTA 头、"; 类型：…"） */
+.seq-view .seq-info {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 13px;
+    -fx-text-fill: -text-muted;
+    -fx-padding: 2 0 0 0;
+}
+
+/* 碱基段：run-length 合并后的等宽 Label，padding 归零保证选区反算精确 */
+.seq-view .seq-runs {
+    -fx-padding: 0;
+}
+
+.seq-view .seq-run {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 15px;
+    -fx-padding: 0;
+    -fx-background-color: transparent;
+}
+
+/* ATGC 四色（与设计稿/工具条 base-chip 同源） */
+.seq-view .seq-run.base-a { -fx-text-fill: -base-a; }
+.seq-view .seq-run.base-t { -fx-text-fill: -base-t; }
+.seq-view .seq-run.base-g { -fx-text-fill: -base-g; }
+.seq-view .seq-run.base-c { -fx-text-fill: -base-c; }
+.seq-view .seq-run.base-n { -fx-text-fill: #5c6b80; }
+
+/* 选中段：荧光绿半透明背景，与旧 TextArea 选区色一致 */
+.seq-view .seq-run.seq-selected {
+    -fx-background-color: rgba(61, 255, 140, 0.22);
+    -fx-background-radius: 2;
+}
+
+/* 搜索命中段：中性白半透明（与选区的绿色区分，命中多时仍能看清碱基色） */
+.seq-view .seq-run.seq-highlight {
+    -fx-background-color: rgba(232, 237, 245, 0.20);
+    -fx-background-radius: 2;
+}
+
+/* ============ 序列查找栏（Ctrl+F 呼出）============ */
+.seq-search-bar {
+    -fx-background-color: -bg-panel;
+    -fx-border-color: transparent transparent -border transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.seq-search-bar .seq-search-title {
+    -fx-text-fill: -text-muted;
+    -fx-font-weight: bold;
+}
+
+.seq-search-bar .text-field {
+    -fx-background-color: -bg-elevated;
+    -fx-background-radius: 6;
+    -fx-text-fill: -text-main;
+    -fx-prompt-text-fill: -text-faint;
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 13px;
+    -fx-padding: 4 8 4 8;
+    -fx-highlight-fill: rgba(61, 255, 140, 0.30);
+}
+
+.seq-search-bar .text-field:focused {
+    -fx-border-color: -accent;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+}
+
+.seq-search-bar .seq-search-count {
+    -fx-text-fill: -text-faint;
+    -fx-font-size: 12px;
+    -fx-font-family: -fx-font-mono;
+}
+
+/* 上一处 / 下一处 / 关闭：小尺寸幽灵按钮 */
+.seq-search-bar .seq-search-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: -text-muted;
+    -fx-font-size: 12px;
+    -fx-padding: 2 8 2 8;
+    -fx-cursor: hand;
+    -fx-background-radius: 4;
+}
+
+.seq-search-bar .seq-search-btn:hover {
+    -fx-background-color: -accent-soft;
+    -fx-text-fill: -accent;
+}
+
+/* 占位提示文字（未选序列时）弱化显示 */
+.text-area .prompt-text {
+    -fx-fill: -text-faint;
+}
+
+/* 日志区：小号等宽 + 面板底，弱化视觉权重 */
+.log-area {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 12px;
+    -fx-text-fill: -text-muted;
+    -fx-background-color: -bg-panel;
+    -fx-border-color: -border;
+    -fx-border-radius: 0;
+    -fx-background-radius: 0;
+}
+
+/* ============ 底部日志条（可折叠）============
+ * 设计意图：日志是"回溯用"的，不是每时每刻都要看的东西。
+ * 收起时只留一条 30px 的摘要（最后一条日志），把高度还给序列视图。
+ */
+.log-pane {
+    -fx-background-color: -bg-panel;
+    -fx-border-color: -border;
+    -fx-border-width: 1 0 0 0;
+}
+
+/* 键盘焦点可见：不加这条，Tab 到日志条时用户看不出焦点在哪 */
+/* 折叠后的单行摘要：用 -text-muted 而非 -text-faint，保证 12px 下仍达 AA。
+ * 对齐必须显式写：Label 撑满剩余宽度后默认居中，会出现"标题和摘要挤在中间、
+ * 右侧留一大片空白直到箭头"的怪样子。 */
+/* 展开后的日志正文：与标题条共用一条分隔线，不再画四边框 */
+.log-pane .log-area {
+    -fx-border-color: -border transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+/* ============ 下拉框（图表类型选择器）============
+ * 四件事必须一起改，否则会露直角：
+ *   ① 外框 9px 圆角 ② 箭头区右侧同半径（否则右边是尖角）
+ *   ③ 选中项文字区背景透明（否则圆角内又套一层方角）
+ *   ④ 弹层容器圆角 + 每个条目自己的圆角（条目默认铺满整条）
+ */
+.combo-box {
+    -fx-background-color: -bg-elevated;
+    -fx-background-radius: 9;
+    -fx-border-radius: 9;
+    -fx-border-color: -border-strong;
+    -fx-border-width: 1;
+    -fx-padding: 1 2 1 2;
+    -fx-cursor: hand;
+}
+
+.combo-box .list-cell {
+    -fx-padding: 5 10 5 10;
+    -fx-text-fill: -text-main;
+    -fx-background-color: transparent;
+    -fx-background-radius: 7;
+}
+
+.combo-box > .arrow-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0 8 8 0;
+    -fx-padding: 0 8 0 6;
+}
+
+.combo-box > .arrow-button > .arrow {
+    -fx-background-color: -text-muted;
+    -fx-padding: 2.4 3.2 2.4 3.2;
+}
+
+.combo-box:hover {
+    -fx-border-color: -accent-line;
+    -fx-effect: dropshadow(gaussian, rgba(61, 255, 140, 0.18), 10, 0, 0, 0);
+}
+
+.combo-box:showing {
+    -fx-border-color: -accent;
+}
+
+.combo-box-popup > .list-view {
+    -fx-background-color: -bg-elevated;
+    -fx-background-radius: 12;
+    -fx-border-color: -border-strong;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 6;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 18, 0, 0, 6);
+}
+
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell {
+    -fx-text-fill: -text-main;
+    -fx-padding: 6 12 6 12;
+    /* 条目自己也是圆角：弹层是圆角矩形，里面的选中条不能是方角长条 */
+    -fx-background-radius: 7;
+    -fx-background-insets: 1 3 1 3;
+}
+
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:hover,
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:selected {
+    -fx-background-color: -accent-soft;
+    -fx-text-fill: -accent;
+}
+
+/* ============ 分割面板 ============ */
+.split-pane {
+    -fx-background-color: -bg-page;
+    -fx-padding: 0;
+}
+
+/* 分隔线：整屏有 4 条（左右各一、中央一条、底部一条）。用 -border 原色时
+ * 每一条都在"划界"，视觉上把界面切成若干空格子；降到 hairline 后
+ * 区域靠留白与底色差自然分开，线条只在拖拽时才被注意到。 */
+.split-pane > .split-pane-divider {
+    -fx-background-color: -bg-panel;
+    -fx-padding: 0 0 0 0;
+    -fx-pref-height: 1;
+}
+
+.split-pane > .split-pane-divider:hover {
+    -fx-background-color: -border-strong;
+}
+
+/* ============ 底部状态栏 ============ */
+.status-bar {
+    -fx-background-color: -bg-panel;
+    -fx-border-color: -border;
+    -fx-border-width: 1 0 0 0;
+    -fx-font-size: 12px;
+}
+
+.status-bar > .label {
+    -fx-text-fill: -text-muted;
+}
+
+/* 状态栏左侧的「日志」开关：默认只是一个可点的小字，展开时点亮。
+ * 底部原来有两行（日志摘要条 + 状态栏），两行说的其实是同一件事。 */
+.status-log-btn {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -text-faint;
+    -fx-font-size: 11px;
+    -fx-padding: 1 8 1 8;
+    -fx-background-radius: 999;
+    -fx-border-radius: 999;
+    -fx-cursor: hand;
+}
+
+.status-log-btn:hover {
+    -fx-background-color: rgba(232, 237, 245, 0.06);
+    -fx-text-fill: -text-main;
+}
+
+.status-log-btn.active {
+    -fx-background-color: -accent-soft;
+    -fx-text-fill: -accent;
+}
+
+/* 状态栏最右侧的序列计数：数据用等宽 + 荧光绿 */
+.status-bar .seq-count {
+    -fx-font-family: -fx-font-mono;
+    -fx-text-fill: -accent;
+    -fx-font-weight: bold;
+}
+
+/* 进度条：细一点 + 圆角 + 荧光绿填充 */
+.progress-bar {
+    -fx-pref-height: 6;
+}
+
+.progress-bar > .bar {
+    -fx-background-color: -accent;
+    -fx-background-radius: 3;
+    -fx-padding: 3;
+}
+
+.progress-bar > .track {
+    -fx-background-color: -bg-elevated;
+    -fx-background-radius: 3;
+    -fx-padding: 3;
+}
+
+/* ============ 滚动条：细一点更现代 ============ */
+.scroll-bar {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar:vertical {
+    -fx-pref-width: 10;
+}
+
+.scroll-bar:horizontal {
+    -fx-pref-height: 10;
+}
+
+.scroll-bar > .thumb {
+    -fx-background-color: -border-strong;
+    -fx-background-radius: 5;
+    -fx-background-insets: 2;
+}
+
+.scroll-bar > .thumb:hover {
+    -fx-background-color: -text-faint;
+}
+
+.scroll-bar > .track {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.scroll-bar > .increment-button,
+.scroll-bar > .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.scroll-bar > .increment-button > .increment-arrow,
+.scroll-bar > .decrement-button > .decrement-arrow {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+/* ============ 对话框（弹窗与主界面同一套设计系统）============ */
+.label {
+    -fx-text-fill: -text-main;
+}
+
+.check-box, .radio-button {
+    -fx-text-fill: -text-main;
+}
+
+.list-view {
+    -fx-background-color: -bg-surface;
+    -fx-background-radius: 8;
+    -fx-border-color: -border;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+}
+
+/* 弹窗面板：深色底 + 无默认灰框感 */
+.dialog-pane {
+    -fx-background-color: -bg-surface;
+    -fx-border-color: -border-strong;
+    -fx-border-width: 1;
+}
+
+.dialog-pane > .header-panel {
+    -fx-background-color: -bg-surface;
+}
+
+.dialog-pane > .header-panel > .label {
+    -fx-text-fill: -text-main;
+    -fx-font-weight: bold;
+}
+
+.dialog-pane > .content > .label {
+    -fx-text-fill: -text-main;
+}
+
+.dialog-pane .button {
+    -fx-background-color: -bg-elevated;
+}
+
+.dialog-pane .button:hover {
+    -fx-background-color: -accent-soft;
+    -fx-text-fill: -accent;
+}
+
+/* ==================================================================
+ * 以下为「工作台」改版新增组件（2026-11-27）
+ * 结构顺序对应 MainWindow.fxml：品牌条 → 图标 → 三栏分隔 → 结果 dock → 右面板
+ * ================================================================== */
+
+/* ============ 品牌条 ============ */
+.brand-bar {
+    -fx-background-color: -bg-page;
+    -fx-border-color: -border;
+    -fx-border-width: 0 0 1 0;
+}
+
+.brand-name {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -text-main;
+}
+
+
+
+.brand-version {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 11px;
+    -fx-text-fill: -text-faint;
+}
+
+/* 全局搜索：视觉上比工具栏按钮更轻，只留一条底边 —— 它是入口不是主操作 */
+.brand-search {
+    -fx-background-color: -bg-elevated;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-border-color: -border-strong;
+    -fx-border-width: 1;
+    -fx-text-fill: -text-main;
+    -fx-prompt-text-fill: -text-faint;
+    -fx-font-size: 12px;
+    -fx-padding: 4 9 4 9;
+}
+
+.brand-search:focused {
+    -fx-border-color: -accent;
+}
+
+/* ============ 工具栏图标（SVGPath，线条风格） ============ */
+.icon {
+    -fx-fill: transparent;
+    -fx-stroke: -text-muted;
+    -fx-stroke-width: 1.5;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
+.button:hover .icon {
+    -fx-stroke: -accent;
+}
+
+/* 主按钮上的图标是深色（与 #06180d 的文字同色），不能被 hover 染成绿色 */
+.icon-strong {
+    -fx-stroke: #06180d;
+}
+
+.button:hover .icon-strong {
+    -fx-stroke: #06180d;
+}
+
+/* 工具条分组分隔线 */
+.tool-sep {
+    -fx-padding: 2 5 2 5;
+    -fx-opacity: 0.7;
+}
+
+/* ============ 三栏分隔（SplitPane） ============ */
+.main-split,
+.center-split {
+    -fx-background-color: -bg-page;
+    -fx-padding: 0;
+}
+
+.main-split > .split-pane-divider {
+    -fx-background-color: -border;
+    -fx-padding: 0 0 0 1;
+}
+
+.center-split > .split-pane-divider {
+    -fx-background-color: -border;
+    -fx-padding: 1 0 1 0;
+}
+
+.main-split > .split-pane-divider:hover,
+.center-split > .split-pane-divider:hover {
+    -fx-background-color: -border-strong;
+}
+
+/* ============ 结果 dock ============ */
+.result-dock {
+    -fx-background-color: -bg-panel;
+    -fx-border-color: -border;
+    -fx-border-width: 1 0 0 0;
+}
+
+/* 空态引导：只有没有任何结果时才出现，出了图整行连高度一起收起 */
+.dock-hint {
+    -fx-font-size: 12px;
+    -fx-text-fill: -text-faint;
+    -fx-padding: 8 12 8 12;
+}
+
+.dock-btn {
+    -fx-background-color: transparent;
+    -fx-border-color: -border-strong;
+    -fx-border-width: 1;
+    -fx-background-radius: 5;
+    -fx-border-radius: 5;
+    -fx-text-fill: -text-muted;
+    -fx-font-size: 12px;
+    -fx-padding: 3 14 3 14;
+}
+
+.dock-btn:hover {
+    -fx-background-color: -accent-soft;
+    -fx-border-color: -accent;
+    -fx-text-fill: -accent;
+}
+
+.dock-content {
+    -fx-background-color: -bg-page;
+    -fx-padding: 0;
+    -fx-spacing: 8;
+}
+
+/* dock 内部的图表底板：这里恢复一层极浅的底色，让图与页面分开，
+   但不再画描边（描边交给卡头那条细线） */
+.dock-content .content-card {
+    -fx-background-color: -bg-surface;
+    -fx-background-radius: 10;
+}
+
+.chart-toolbar-label {
+    -fx-text-fill: -text-muted;
+    -fx-font-size: 12px;
+}
+
+/* 图表卡片头：标题与副标题同一基线，主次靠字重与色阶拉开
+ * （以前这两行是 JFreeChart 自己在画布顶部画的，字号与界面脱节、还把绘图区压掉一截） */
+.chart-card-title {
+    -fx-text-fill: -text-main;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.chart-card-subtitle {
+    -fx-text-fill: -text-faint;
+    -fx-font-size: 12px;
+}
+
+/* dock 里的 Tab 是下半区的二级导航：比主编辑区的 Tab 更矮更轻，
+ * 否则上下两块标签会互相抢注意力 */
+.result-dock-tabs > .tab-header-area {
+    -fx-padding: 0 8 0 8;
+}
+
+.result-dock-tabs > .tab-header-area > .tab-header-background {
+    -fx-background-color: -bg-panel;
+    -fx-border-color: -border;
+    -fx-border-width: 0 0 1 0;
+}
+
+.result-dock-tabs > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: transparent;
+    -fx-background-radius: 5 5 0 0;
+    -fx-padding: 5 14 5 14;
+}
+
+.result-dock-tabs > .tab-header-area > .headers-region > .tab .tab-label {
+    -fx-font-size: 12px;
+    -fx-text-fill: -text-faint;
+}
+
+.result-dock-tabs > .tab-header-area > .headers-region > .tab:hover {
+    -fx-background-color: rgba(232, 237, 245, 0.04);
+}
+
+.result-dock-tabs > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: -bg-page;
+    -fx-border-color: -accent transparent transparent transparent;
+    -fx-border-width: 2 0 0 0;
+}
+
+.result-dock-tabs > .tab-header-area > .headers-region > .tab:selected .tab-label {
+    -fx-text-fill: -text-main;
+    -fx-font-weight: bold;
+}
+
+.result-dock-tabs > .tab-header-area > .headers-region > .tab:selected .focus-indicator {
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
+
+.result-dock-tabs > .tab-content-area {
+    -fx-background-color: -bg-page;
+    -fx-padding: 0;
+}
+
+/* ============ 右侧属性面板 ============ */
+.right-scroll,
+.right-scroll > .viewport {
+    -fx-background-color: -bg-panel;
+}
+
+.right-scroll {
+    -fx-border-color: -border;
+    -fx-border-width: 0 0 0 1;
+}
+
+.right-panel {
+    -fx-background-color: -bg-panel;
+}
+
+/* 信息卡片：只用"底色差 + 圆角"分层，不再画边框。
+ * 一屏里 6 个卡片各带一圈 1px 描边时，视觉上是一堆框；去掉描边后
+ * 卡片靠 -bg-surface 与 -bg-panel 的明度差自然浮起，界面立刻安静。 */
+.card {
+    -fx-background-color: -bg-surface;
+    -fx-background-radius: 12;
+    -fx-padding: 16 18 18 18;
+}
+
+.card-title {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -text-faint;
+}
+
+.card-name {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -text-main;
+}
+
+.info-key {
+    -fx-font-size: 12px;
+    -fx-text-fill: -text-faint;
+}
+
+.info-value {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 13px;
+    -fx-text-fill: -text-main;
+}
+
+/* 四碱基堆叠占比条：8px 高，内部由 Controller 生成 linear-gradient 分色
+   （单节点渐变，不参与布局计算，拖动右栏宽度也永远对） */
+.comp-bar {
+    -fx-background-color: -bg-elevated;
+    -fx-background-radius: 3;
+    -fx-border-radius: 3;
+    -fx-min-height: 8;
+    -fx-pref-height: 8;
+    -fx-max-height: 8;
+}
+
+/* 占比明细行（Controller 动态生成：色点 + 名称 + 数量 + 百分比） */
+.comp-dot {
+    -fx-min-width: 8;
+    -fx-pref-width: 8;
+    -fx-max-width: 8;
+    -fx-min-height: 8;
+    -fx-pref-height: 8;
+    -fx-max-height: 8;
+    -fx-background-radius: 2;
+}
+
+.comp-key {
+    -fx-font-size: 12px;
+    -fx-text-fill: -text-muted;
+}
+
+.comp-val {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 12px;
+    -fx-text-fill: -text-main;
+}
+
+/* 组成明细行的色点：与工具栏图例、序列四色同源 */
+.comp-dot.base-a { -fx-background-color: -base-a; }
+.comp-dot.base-t { -fx-background-color: -base-t; }
+.comp-dot.base-g { -fx-background-color: -base-g; }
+.comp-dot.base-c { -fx-background-color: -base-c; }
+
+/* ================================================================
+ * 「液态玻璃 + 微交互」层（2026-11-27 第五轮）
+ * ================================================================
+ * JavaFX 没有 backdrop-filter，真正的"磨砂玻璃"只能靠：半透明渐变
+ * （越靠上越亮，模拟顶部环境光）+ 1px 高光描边 + 内层高光 + 外层柔影。
+ * 汉堡菜单的浮层例外：它在 Controller 里用「场景快照 + BoxBlur」
+ * 做了真的背景模糊，那是这套玻璃质感里唯一一块"真实材质"。
+ */
+
+/* 品牌条上的图标按钮（汉堡 / 折叠侧栏）：玻璃小圆角方块 */
+.brand-icon-btn {
+    -fx-background-color: rgba(232, 237, 245, 0.05);
+    -fx-background-radius: 9;
+    -fx-border-color: rgba(232, 237, 245, 0.10);
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+    -fx-padding: 5 8 5 8;
+    -fx-cursor: hand;
+}
+
+.brand-icon-btn:hover {
+    -fx-background-color: rgba(61, 255, 140, 0.12);
+    -fx-border-color: -accent-line;
+}
+
+.brand-icon-btn:pressed {
+    -fx-background-color: rgba(61, 255, 140, 0.20);
+}
+
+.brand-icon-btn .icon {
+    -fx-stroke: -text-muted;
+}
+
+.brand-icon-btn:hover .icon {
+    -fx-stroke: -accent;
+}
+
+/* 侧边栏折叠后的窄轨道：一条竖着的"书脊"，永远留一个可点回来的把手 */
+.sidebar-rail {
+    -fx-background-color: linear-gradient(to bottom, rgba(232, 237, 245, 0.05), rgba(232, 237, 245, 0.015));
+    -fx-border-color: transparent -border transparent transparent;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 10 4 10 4;
+    -fx-spacing: 10;
+    -fx-alignment: top-center;
+}
+
+.sidebar-rail .rail-glyph {
+    -fx-text-fill: -text-muted;
+    -fx-font-size: 12px;
+    -fx-padding: 0;
+}
+
+.sidebar-rail .rail-count {
+    -fx-text-fill: -accent;
+    -fx-font-size: 11px;
+    -fx-font-family: -fx-font-mono;
+}
+
+/* 右栏锚点导航：三个药丸，当前可见卡片高亮（Controller 里按滚动位置切换 active） */
+/* ---------------- 液态玻璃（View → 液态玻璃质感，默认开） ---------------- */
+
+.root-pane.glass .brand-bar {
+    -fx-background-color: linear-gradient(to bottom, rgba(232, 237, 245, 0.10), rgba(232, 237, 245, 0.02)),
+        linear-gradient(to bottom, #0f141f, #131a26);
+    -fx-border-color: transparent transparent rgba(232, 237, 245, 0.10) transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 14, 0, 0, 3);
+}
+
+.root-pane.glass .card {
+    -fx-background-color: linear-gradient(to bottom, rgba(232, 237, 245, 0.075), rgba(232, 237, 245, 0.015)),
+        linear-gradient(to bottom, rgba(20, 28, 41, 0.92), rgba(16, 22, 33, 0.92));
+}
+
+
+.root-pane.glass .track-bar {
+    -fx-background-color: linear-gradient(to bottom, rgba(232, 237, 245, 0.05), transparent);
+}
+
+.root-pane.glass .context-menu {
+    -fx-background-color: rgba(18, 24, 36, 0.86);
+    -fx-border-color: rgba(232, 237, 245, 0.14);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 22, 0, 0, 8);
+}
+
+/* 卡片微交互的"准备态"：hover 时由 Controller 跑位移动画，这里只给光晕与描边 */
+/* hover 只提亮一档底色，不发光、不位移：卡片本来就是静态信息容器，
+   给静态内容加"可点击"的强暗示反而制造噪音 */
+.card:hover {
+    -fx-background-color: -bg-elevated;
+}
+
+/* ---------------- 汉堡菜单浮层（真·背景模糊） ---------------- */
+
+.glass-popover {
+    /* 两层：上层是环境光高光，下层是压暗的玻璃底色——
+       没有下层压暗，模糊底图一旦偏亮，白色文字就读不清了 */
+    -fx-background-color:
+        linear-gradient(to bottom, rgba(232, 237, 245, 0.10), rgba(232, 237, 245, 0.02)),
+        linear-gradient(to bottom, rgba(10, 14, 22, 0.62), rgba(8, 11, 18, 0.74));
+    -fx-background-radius: 16;
+    -fx-border-color: rgba(232, 237, 245, 0.16);
+    -fx-border-radius: 16;
+    -fx-border-width: 1;
+    -fx-padding: 8;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.6), 26, 0, 0, 10);
+}
+
+.glass-popover .popover-menu {
+    -fx-spacing: 2;
+}
+
+.glass-popover .popover-item-label {
+    -fx-text-fill: -text-main;
+    -fx-font-size: 13px;
+}
+
+/* 快捷键提示：等宽 + 弱化，只在需要确认时才被读到 */
+.glass-popover .popover-key {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 11px;
+    -fx-text-fill: -text-faint;
+}
+.glass-popover .popover-section {
+    -fx-text-fill: -text-faint;
+    -fx-font-size: 11px;
+    -fx-padding: 10 10 2 10;
+}
+
+/* 条目本体是 Button：只清背景不够，默认边框还在（会变成"一条一框"的方框），
+   必须把 border-color 显式设成透明，圆角才有意义 */
+.glass-popover .popover-item {
+    -fx-background-color: transparent;
+    -fx-background-radius: 10;
+    -fx-border-color: transparent;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-text-fill: -text-main;
+    -fx-font-size: 13px;
+    -fx-padding: 7 12 7 10;
+    -fx-alignment: center-left;
+    -fx-cursor: hand;
+    -fx-graphic-text-gap: 10;
+}
+
+.glass-popover .popover-item:hover {
+    -fx-background-color: rgba(61, 255, 140, 0.16);
+    -fx-text-fill: -accent;
+}
+
+/* 圆点：普通条目是弱化灰点，锚点与已开启的开关是强调色实心点 */
+.glass-popover .anchor-dot {
+    -fx-fill: rgba(232, 237, 245, 0.38);
+}
+
+.glass-popover .anchor-dot-on {
+    -fx-fill: -accent;
+}
+
+.glass-popover .popover-item:hover .anchor-dot,
+.glass-popover .popover-item:hover .anchor-dot-on {
+    -fx-fill: -accent;
+}
+
+.glass-popover .popover-item-on {
+    -fx-text-fill: -accent;
+}
+
+.glass-popover .popover-sep {
+    -fx-min-height: 1;
+    -fx-pref-height: 1;
+    -fx-max-height: 1;
+    -fx-border-color: rgba(232, 237, 245, 0.10);
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 0;
+}
+/* ================================================================
+ * 碱基组成：占比条 / 多序列矩阵（2026-11-27 第七轮）
+ * 取代原来的四柱 JFreeChart。质感全部压在可复用的三层上：
+ *   ① 卡片：高光渐变 + 压暗底色 + 柔影
+ *   ② 条：accent 上叠顶部高光（white → transparent），看起来像有厚度的玻璃条
+ *   ③ 色点：径向渐变高光 + 柔影
+ * ================================================================ */
+
+.composition-view {
+    -fx-background-color:
+        linear-gradient(to bottom, rgba(232, 237, 245, 0.055), rgba(232, 237, 245, 0.012)),
+        linear-gradient(to bottom, rgba(16, 22, 33, 0.72), rgba(11, 15, 23, 0.86));
+    -fx-background-radius: 14;
+    -fx-border-color: rgba(232, 237, 245, 0.10);
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-padding: 12 18 10 18;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.32), 16, 0, 0, 5);
+}
+
+.root-pane.glass .composition-view {
+    -fx-background-color:
+        linear-gradient(to bottom, rgba(232, 237, 245, 0.085), rgba(232, 237, 245, 0.02)),
+        linear-gradient(to bottom, rgba(16, 22, 33, 0.62), rgba(10, 14, 21, 0.78));
+    -fx-border-color: rgba(232, 237, 245, 0.14);
+}
+
+.composition-view .comp-meta {
+    -fx-text-fill: -text-faint;
+    -fx-font-size: 11px;
+}
+
+/* ---------------- 单条：一行一个碱基 ---------------- */
+
+.composition-view .comp-row {
+    -fx-padding: 2 8 2 6;
+    -fx-background-radius: 8;
+}
+
+.composition-view .comp-row:hover {
+    -fx-background-color: rgba(232, 237, 245, 0.05);
+}
+
+.composition-view .comp-letter {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.composition-view .comp-name {
+    -fx-text-fill: -text-muted;
+    -fx-font-size: 12px;
+}
+
+.composition-view .comp-count {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 12px;
+    -fx-text-fill: -text-main;
+}
+
+.composition-view .comp-pct {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 12px;
+    -fx-text-fill: -text-muted;
+}
+
+/* 占比条：track 是玻璃凹槽，bar 是带顶部高光的玻璃条 */
+.composition-view .comp-ratio {
+    -fx-pref-height: 12;
+    -fx-min-height: 12;
+    -fx-max-height: 12;
+    -fx-padding: 0;
+}
+
+.composition-view .comp-ratio > .track {
+    -fx-background-color: rgba(232, 237, 245, 0.075);
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
+}
+
+.composition-view .comp-ratio > .bar {
+    -fx-background-insets: 0;
+    -fx-background-radius: 999;
+    -fx-background-color:
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.05) 58%, rgba(0, 0, 0, 0.14)),
+        -fx-accent;
+}
+
+/* ---------------- 右侧 GC 甜区仪表 ---------------- */
+
+.composition-view .comp-gc-panel {
+    -fx-padding: 4 0 0 18;
+    -fx-border-color: transparent transparent transparent rgba(232, 237, 245, 0.10);
+    -fx-border-width: 0 0 0 1;
+}
+
+.composition-view .comp-gc-value {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -accent;
+    -fx-effect: dropshadow(gaussian, rgba(61, 255, 140, 0.28), 12, 0, 0, 0);
+}
+
+.composition-view .comp-zone {
+    -fx-text-fill: -text-faint;
+    -fx-font-size: 11px;
+}
+
+.composition-view .comp-verdict {
+    -fx-font-size: 11px;
+}
+
+.composition-view .comp-verdict.ok {
+    -fx-text-fill: -accent;
+}
+
+.composition-view .comp-verdict.warn {
+    -fx-text-fill: #e8656a;
+}
+
+.composition-view .gc-gauge {
+    -fx-opacity: 0.98;
+}
+
+/* ---------------- 多条：100% 堆叠矩阵 ---------------- */
+
+.composition-view .comp-matrix-row {
+    -fx-padding: 2 8 2 6;
+    -fx-background-radius: 8;
+}
+
+.composition-view .comp-matrix-row:hover {
+    -fx-background-color: rgba(61, 255, 140, 0.08);
+}
+
+.composition-view .comp-matrix-name {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 12px;
+    -fx-text-fill: -text-main;
+}
+
+.composition-view .comp-stack {
+    -fx-pref-height: 12;
+    -fx-min-height: 12;
+    -fx-max-height: 12;
+    -fx-background-radius: 999;
+    -fx-background-color: rgba(232, 237, 245, 0.06);
+}
+
+.composition-view .comp-seg {
+    -fx-background-radius: 5;
+}
+
+.composition-view .comp-mini {
+    -fx-pref-height: 8;
+    -fx-min-height: 8;
+    -fx-max-height: 8;
+}
+
+.composition-view .comp-mini > .track {
+    -fx-background-color: rgba(232, 237, 245, 0.07);
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
+}
+
+.composition-view .comp-mini > .bar {
+    -fx-background-insets: 0;
+    -fx-background-radius: 999;
+    -fx-background-color:
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.40), rgba(255, 255, 255, 0.04) 60%, rgba(0, 0, 0, 0.12)),
+        -fx-accent;
+}
+
+.composition-view .comp-dot {
+    -fx-background-radius: 999;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 4, 0, 0, 1);
+}
+
+.composition-view .comp-legend-letter {
+    -fx-font-family: -fx-font-mono;
+    -fx-font-size: 11px;
+    -fx-text-fill: -text-faint;
+}
+/* 组成矩阵的滚动容器：背景必须透明，否则玻璃卡里会再套一块实心黑板 */
+.composition-view .comp-scroll,
+.composition-view .comp-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}

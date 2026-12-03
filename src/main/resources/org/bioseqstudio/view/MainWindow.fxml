@@ -1,0 +1,350 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+    BioSeqStudio 主界面布局（FXML）——「工作台」版
+
+    结构（自上而下 / 自左而右）：
+      top    = 品牌条（logo + 产品名 + 全局搜索）+ 菜单栏 + 图标工具栏
+      center = 三栏 SplitPane：
+                 左：序列库（TreeView，可拖宽 180~380）
+                 中：上=分析标签页（编辑器），下=结果 dock（统计图表 / 进化树 + 导出）
+                 右：属性面板（当前序列信息 / 碱基组成占比 / 操作提示）
+      bottom = 状态栏（状态文本 + 按需出现的进度条 + 序列计数）
+
+    设计约定：
+      · 左栏/中栏/右栏都用 SplitPane 承载 —— 栏宽是用户的事，不是写死的 240px；
+      · 结果与编辑器分居上下：分析产出（图表、进化树）不再和"序列文本"抢同一排标签，
+        一张图能横着铺开，而序列视图也不会被图表标签挤走；
+      · 状态条只留一条，进度条默认不占位（Controller 里按任务状态切显隐）。
+
+    命名约定：所有需要在 Controller 中访问的节点都声明 fx:id，
+    onAction="#xxx" 绑定到 MainController 中的同名处理方法。
+-->
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckMenuItem?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Menu?>
+<?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.SeparatorMenuItem?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.TitledPane?>
+<?import javafx.scene.control.ToolBar?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.control.TreeView?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.SVGPath?>
+<?import org.bioseqstudio.view.SequenceTextView?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="org.bioseqstudio.view.MainController"
+            fx:id="rootPane"
+            styleClass="root-pane">
+
+    <!-- ============ 顶部：品牌条 + 菜单栏 + 工具栏 ============ -->
+    <top>
+        <VBox>
+            <!-- 品牌条：应用身份 + 全局搜索。
+                 以前菜单栏就是界面的第一行，打开窗口分不清这是"产品"还是"作业"。 -->
+            <HBox fx:id="brandBar" styleClass="brand-bar" alignment="CENTER_LEFT" spacing="10">
+                <padding>
+                    <Insets top="8" bottom="8" left="14" right="14"/>
+                </padding>
+                <!-- 汉堡菜单：文件 / 视图 / 快速定位 收进一个入口（窗口窄时不用再摸菜单栏） -->
+                <Button fx:id="hamburgerButton" styleClass="brand-icon-btn"
+                        onAction="#handleHamburger">
+                    <graphic>
+                        <SVGPath styleClass="icon" content="M2.4 4 H13.6 M2.4 8 H13.6 M2.4 12 H13.6"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="菜单：文件 / 视图 / 快速定位"/>
+                    </tooltip>
+                </Button>
+                <!-- 侧边栏折叠开关：图标箭头随状态翻转（Controller 里换 SVG 内容） -->
+                <Button fx:id="sidebarToggleButton" styleClass="brand-icon-btn"
+                        onAction="#handleToggleSidebar">
+                    <graphic>
+                        <SVGPath fx:id="sidebarToggleIcon" styleClass="icon"
+                                 content="M10 3.4 L5.6 8 L10 12.6"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="折叠 / 展开序列库侧边栏"/>
+                    </tooltip>
+                </Button>
+                <!-- 图标由 Controller 从 classpath 注入（FXML 里的相对路径在打包后易失效） -->
+                <ImageView fx:id="brandLogo" fitWidth="20" fitHeight="20" preserveRatio="true"/>
+                <Label text="BioSeqStudio" styleClass="brand-name"/>
+                <Region styleClass="tool-spring" HBox.hgrow="ALWAYS"/>
+                <TextField fx:id="brandSearchField" styleClass="brand-search"
+                           promptText="搜索序列 / motif（Ctrl+K）"
+                           onAction="#handleBrandSearch" prefWidth="230"/>
+            </HBox>
+
+
+            <!-- 工具栏：图标 + 文字，按"数据 / 分析 / 视图"三组分区 -->
+            <ToolBar fx:id="toolBar">
+                <Button onAction="#handleImportFasta" styleClass="btn-primary">
+                    <graphic>
+                        <SVGPath styleClass="icon, icon-strong"
+                                 content="M8 2.2 V9.8 M4.8 6.6 L8 9.9 L11.2 6.6 M2.8 10.6 V13.4 H13.2 V10.6"/>
+                    </graphic>
+                    <text>导入</text>
+                    <tooltip>
+                        <Tooltip text="导入 FASTA / GenBank 文件（Ctrl+O）"/>
+                    </tooltip>
+                </Button>
+                <Separator orientation="VERTICAL" styleClass="tool-sep"/>
+                <Button fx:id="translateButton" onAction="#handleTranslate">
+                    <graphic>
+                        <SVGPath styleClass="icon"
+                                 content="M2.6 5.6 H8.4 M6.2 3.4 L8.4 5.6 L6.2 7.8 M13.4 10.4 H7.6 M9.8 8.2 L7.6 10.4 L9.8 12.6"/>
+                    </graphic>
+                    <text>翻译</text>
+                </Button>
+                <Button fx:id="gcButton" onAction="#handleGcContent">
+                    <graphic>
+                        <SVGPath styleClass="icon"
+                                 content="M3.2 13.2 V9.6 M6.6 13.2 V6.4 M10 13.2 V8.2 M13.4 13.2 V3.8 M2.2 13.2 H14.2"/>
+                    </graphic>
+                    <text>GC 含量</text>
+                </Button>
+                <Button fx:id="alignButton" onAction="#handlePairwiseAlignment">
+                    <graphic>
+                        <SVGPath styleClass="icon"
+                                 content="M2.6 4.4 H7.4 M9.4 4.4 H13.4 M2.6 8 H13.4 M2.6 11.6 H7.4 M9.4 11.6 H13.4"/>
+                    </graphic>
+                    <text>比对</text>
+                    <tooltip>
+                        <Tooltip text="比对选中的两条序列（在左侧资源树中按住 Ctrl 多选）"/>
+                    </tooltip>
+                </Button>
+                <Button fx:id="treeButton" onAction="#handlePhylogeny">
+                    <graphic>
+                        <SVGPath styleClass="icon"
+                                 content="M2.6 8 H6.4 M6.4 4 V12 M6.4 4 H9.8 M6.4 12 H9.8 M9.8 2.4 V5.6 M9.8 10.4 V13.6"/>
+                    </graphic>
+                    <text>建树</text>
+                    <tooltip>
+                        <Tooltip text="用选中的 3 条以上序列构建 UPGMA 进化树（Ctrl / Shift 多选）"/>
+                    </tooltip>
+                </Button>
+
+                <!-- 右侧不再放碱基图例：四色编码在序列区、组成图、右栏各出现一次已经够多，
+                     工具栏尾巴留白反而让左侧的按钮组更成团 -->
+            </ToolBar>
+        </VBox>
+    </top>
+
+    <!-- ============ 中部：三栏工作台 ============ -->
+    <center>
+        <!-- 外框：左（序列库）| 内框（编辑器 + 结果 dock）| 右（属性面板） -->
+        <SplitPane fx:id="mainSplit" orientation="HORIZONTAL" dividerPositions="0.15, 0.79"
+                   styleClass="main-split">
+
+            <!-- ========== 左栏：序列库 ========== -->
+            <!-- minWidth/maxWidth 给出可拖动范围：太窄看不出层级，太宽会挤掉序列视图 -->
+            <TitledPane fx:id="sidebarPane" text="序列库" collapsible="true" expanded="true"
+                        prefWidth="240" minWidth="180" maxWidth="380" maxHeight="Infinity">
+                <!-- 树节点层级：文件 → 序列（由 Controller 在 initialize() 中填充） -->
+                <TreeView fx:id="sequenceTreeView" prefWidth="200"/>
+            </TitledPane>
+
+            <!-- ========== 中栏：编辑器 + 结果 dock ========== -->
+            <SplitPane fx:id="centerSplit" orientation="VERTICAL" dividerPositions="0.60"
+                       styleClass="center-split">
+
+                <!-- 分析标签页：序列文本是主场，文本类结果（翻译/比对/MSA）动态追加在这里 -->
+                <TabPane fx:id="analysisTabPane" tabClosingPolicy="SELECTED_TAB"
+                         minHeight="220">
+                    <!-- 标签 1：序列文本展示区（ATGC 四色自定义控件，见 SequenceTextView） -->
+                    <Tab text="序列文本" closable="false">
+                        <!-- StackPane：序列视图在下、欢迎卡片在上；仓库为空时卡片可见并盖住视图 -->
+                        <StackPane>
+                            <VBox maxWidth="Infinity" maxHeight="Infinity">
+                                <!-- 搜索栏：Ctrl+F 呼出 / Esc 关闭；默认隐藏不占空间 -->
+                                <HBox fx:id="searchBar" spacing="6" alignment="CENTER_LEFT"
+                                      styleClass="seq-search-bar" visible="false" managed="false">
+                                    <padding>
+                                        <Insets top="6" bottom="6" left="10" right="10"/>
+                                    </padding>
+                                    <Label text="查找" styleClass="seq-search-title"/>
+                                    <TextField fx:id="searchField" HBox.hgrow="ALWAYS" maxWidth="Infinity"
+                                               promptText="motif 或碱基片段（支持 IUPAC 简并码，如 TATAWAA / CAYNG）"
+                                               onAction="#onSearchNext"/>
+                                    <Label fx:id="searchCountLabel" styleClass="seq-search-count"/>
+                                    <Button text="▲" onAction="#onSearchPrev" styleClass="seq-search-btn"/>
+                                    <Button text="▼" onAction="#onSearchNext" styleClass="seq-search-btn"/>
+                                    <Button text="✕" onAction="#onSearchClose" styleClass="seq-search-btn"/>
+                                </HBox>
+                                <!-- 序列四色视图：逐碱基着色 + 行级虚拟化 -->
+                                <SequenceTextView fx:id="sequenceTextView" maxHeight="Infinity"
+                                                  VBox.vgrow="ALWAYS"/>
+                            </VBox>
+
+                            <!-- 空态引导卡：首次启动（序列仓库为空）时显示，导入或载入示例后由 Controller 隐藏 -->
+                            <VBox fx:id="welcomePane" styleClass="welcome-pane"
+                                  alignment="CENTER" spacing="16" maxWidth="Infinity" maxHeight="Infinity">
+                                <HBox alignment="CENTER" spacing="8">
+                                    <Label text="A" styleClass="base-chip, base-a, base-chip-lg"/>
+                                    <Label text="T" styleClass="base-chip, base-t, base-chip-lg"/>
+                                    <Label text="G" styleClass="base-chip, base-g, base-chip-lg"/>
+                                    <Label text="C" styleClass="base-chip, base-c, base-chip-lg"/>
+                                </HBox>
+                                <Label text="把序列读进来，剩下交给它" styleClass="welcome-title"/>
+                                <Label text="导入 FASTA / GenBank，或直接载入内置示例。"
+                                       styleClass="welcome-desc" wrapText="true" maxWidth="470"
+                                       textAlignment="CENTER"/>
+                                <HBox alignment="CENTER" spacing="10">
+                                    <Button text="导入 FASTA 文件" onAction="#handleImportFasta"
+                                            styleClass="btn-primary, welcome-btn"/>
+                                    <Button text="载入示例数据" onAction="#handleLoadDemo"
+                                            styleClass="welcome-btn-ghost"/>
+                                </HBox>
+                                <Label text="Ctrl+O 导入　·　Ctrl+F 查找 motif　·　Ctrl+K 全局搜索"
+                                       styleClass="welcome-shortcut"/>
+                            </VBox>
+                        </StackPane>
+                    </Tab>
+                </TabPane>
+
+                <!-- 结果 dock：分析产出（图表 / 进化树）固定在下半区。
+                     原来顶部还有一条「结果 + 一句提示 + 导出」的横条：提示在出了图之后
+                     没人读，导出按钮则可以并进图表卡头。整条横条删掉后，dock 第一行
+                     就是内容本身，少一层"标题墙"。 -->
+                <VBox fx:id="resultDock" styleClass="result-dock" minHeight="150">
+
+                    <TabPane fx:id="resultTabPane" styleClass="result-dock-tabs"
+                             tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
+                        <!-- 统计图表 -->
+                        <Tab fx:id="chartTab" text="统计图表">
+                            <VBox styleClass="dock-content">
+                                <!-- 卡片头：标题/副标题由 JavaFX 渲染（图上不再自绘），
+                                     字号与 UI 同源、左对齐，也把绘图区高度还给图表 -->
+                                <HBox fx:id="chartToolbar" styleClass="chart-toolbar" alignment="CENTER_LEFT" spacing="10">
+                                    <padding>
+                                        <Insets top="6" bottom="6" left="12" right="12"/>
+                                    </padding>
+                                    <Label fx:id="chartCardTitle" text="统计图表"
+                                           styleClass="chart-card-title"/>
+                                    <Label fx:id="chartCardSubtitle" text=""
+                                           styleClass="chart-card-subtitle"/>
+                                    <Region styleClass="tool-spring" HBox.hgrow="ALWAYS"/>
+                                    <Label text="图表类型" styleClass="chart-toolbar-label"/>
+                                    <ComboBox fx:id="chartTypeCombo" prefWidth="200"/>
+                                    <Button fx:id="dockExportButton" text="导出" onAction="#handleExportDockResult"
+                                            styleClass="dock-btn">
+                                        <tooltip>
+                                            <Tooltip text="导出当前结果（图表为 PNG，进化树为 Newick，其余为文本）"/>
+                                        </tooltip>
+                                    </Button>
+                                </HBox>
+                                <!-- 图表容器：显示时填充 ChartViewer，无数据时显示占位提示 -->
+                                <StackPane fx:id="chartContainer" VBox.vgrow="ALWAYS"
+                                           styleClass="content-card">
+                                    <Label fx:id="chartPlaceholder"
+                                           text="选择序列后显示统计图表"
+                                           styleClass="placeholder-label" wrapText="true"/>
+                                </StackPane>
+                            </VBox>
+                        </Tab>
+                        <!-- 进化树 -->
+                        <Tab fx:id="treeTab" text="进化树">
+                            <StackPane fx:id="treeContainer" styleClass="content-card">
+                                <Label text="选中 3 条以上序列后可构建进化树"
+                                       styleClass="placeholder-label" wrapText="true"/>
+                            </StackPane>
+                        </Tab>
+                    </TabPane>
+                </VBox>
+            </SplitPane>
+
+            <!-- ========== 右栏：属性面板 ==========
+                 只留「当前序列」一张卡。原来还有「碱基组成」和「操作提示」两张：
+                 前者与 dock 里的组成图完全重复（同一组数字说两遍），
+                 后者是三条常驻说明书（占着一屏里最贵的位置讲废话）。
+                 两者删掉后右栏只剩一条纵向信息，人眼一次就能读完。 -->
+            <ScrollPane fx:id="rightScroll" styleClass="right-scroll" fitToWidth="true"
+                        hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
+                        prefWidth="272" minWidth="240" maxWidth="360">
+                <VBox fx:id="rightPanel" styleClass="right-panel" spacing="14">
+                    <padding>
+                        <Insets top="14" bottom="14" left="14" right="14"/>
+                    </padding>
+
+                    <VBox fx:id="cardSequence" styleClass="card" spacing="10">
+                        <Label text="当前序列" styleClass="card-title"/>
+                        <Label fx:id="infoNameLabel" text="未选择序列" styleClass="card-name"
+                               wrapText="true"/>
+                        <GridPane hgap="14" vgap="9">
+                            <Label text="类型" styleClass="info-key"
+                                   GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <Label fx:id="infoTypeLabel" text="—" styleClass="info-value"
+                                   GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                            <Label text="长度" styleClass="info-key"
+                                   GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <Label fx:id="infoLengthLabel" text="—" styleClass="info-value"
+                                   GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                            <Label text="GC / 组成" styleClass="info-key"
+                                   GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <Label fx:id="infoGcLabel" text="—" styleClass="info-value"
+                                   GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                            <Label text="来源" styleClass="info-key"
+                                   GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                            <Label fx:id="infoSourceLabel" text="—" styleClass="info-value"
+                                   wrapText="true" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                        </GridPane>
+                    </VBox>
+                </VBox>
+            </ScrollPane>
+        </SplitPane>
+    </center>
+
+    <!-- ============ 底部：只有一行状态栏 ============
+         原来这里是"日志标题条 + 状态栏"两层：日志条默认折叠成一行摘要，但那行
+         摘要说的是"系统刚刚做了什么"，与状态栏说的"现在是什么状态"对读者是同一
+         件事，两行并排只会让人多扫一眼。现在日志整块默认隐藏，入口收进状态栏
+         左侧的「日志」开关（也可 Ctrl+L），底部常态只有一行。 -->
+    <bottom>
+        <VBox>
+            <VBox fx:id="logPane" styleClass="log-pane"
+                  visible="false" managed="false">
+                <TextArea fx:id="logArea" editable="false" promptText="运行日志..."
+                          styleClass="log-area" prefHeight="150" minHeight="90"/>
+            </VBox>
+
+            <!-- 状态栏：日志开关 + 状态文本 + 进度条（仅任务运行时出现）+ 序列计数 -->
+            <HBox fx:id="statusBar" spacing="10" styleClass="status-bar">
+                <padding>
+                    <Insets top="5" bottom="5" left="8" right="12"/>
+                </padding>
+                <Button fx:id="logToggleButton" text="日志" onAction="#toggleLog"
+                        styleClass="status-log-btn">
+                    <tooltip>
+                        <Tooltip text="显示 / 隐藏运行日志（Ctrl+L）"/>
+                    </tooltip>
+                </Button>
+                <Label fx:id="statusLabel" text="就绪" maxWidth="Infinity"
+                       HBox.hgrow="ALWAYS"/>
+                <!-- 常驻空槽等于噪音：默认不占位，任务开始时由 Controller 打开 -->
+                <ProgressBar fx:id="progressBar" prefWidth="180" progress="0"
+                             visible="false" managed="false"/>
+                <Label fx:id="seqCountLabel" text="序列: 0" styleClass="seq-count"/>
+            </HBox>
+        </VBox>
+    </bottom>
+</BorderPane>

@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    BioSeqStudio 构建配置（Maven）
+    运行方式：mvn javafx:run
+    说明：JavaFX 不再随 JDK 一起发行，必须通过 openjfx 依赖引入；
+         javafx-maven-plugin 负责把平台对应的 JavaFX 原生库挂到模块路径上。
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>org.bioseqstudio</groupId>
+    <artifactId>bioseqstudio</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>jar</packaging>
+    <name>BioSeqStudio</name>
+    <description>跨平台桌面生物序列分析软件（课程项目骨架）</description>
+
+    <properties>
+        <!-- 统一源码编码，保证中文注释不乱码 -->
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>17</maven.compiler.release>
+        <javafx.version>21.0.4</javafx.version>
+    </properties>
+
+    <dependencies>
+        <!-- JavaFX 核心控件库（Button/TreeView/TabPane 等） -->
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+        <!-- FXML 支持（FXMLLoader） -->
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-fxml</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+        <!-- javafx-swing：显式声明以对齐版本号。
+             它本是 JFreeChart-FX 的传递依赖，但传递进来的是 21.0.2，
+             与其余 JavaFX 组件（21.0.4）不一致；运行时不混版本更稳。 -->
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-swing</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+        <!-- BioJava 核心：FASTA/GenBank 解析、序列转录翻译、双序列比对 -->
+        <!-- 注意：org.biojava 在 Maven 中央仓库，无需额外 repositories 配置 -->
+        <dependency>
+            <groupId>org.biojava</groupId>
+            <artifactId>biojava-core</artifactId>
+            <version>7.1.1</version>
+        </dependency>
+        <!-- JFreeChart 的 JavaFX 桥接库：统计图表（ChartViewer 可直接放进场景图，
+             自带 tooltip / 拖拽缩放 / 右键导出 PNG）。
+             传递依赖：jfreechart 1.5.6、javafx-controls 21.0.4（与本项目版本一致）、
+             org.jfree.fxgraphics2d 2.1.5（JFreeChart 的 Java2D 绘制到 JavaFX Canvas 的适配层） -->
+        <dependency>
+            <groupId>org.jfree</groupId>
+            <artifactId>org.jfree.chart.fx</artifactId>
+            <version>2.0.2</version>
+        </dependency>
+        <!-- JNA：仅用于 Windows 深色标题栏（dwmapi!DwmSetWindowAttribute）。
+             JavaFX 没有暴露窗口句柄，改系统标题栏颜色只能直接调 Win32 API。
+             若运行时拿不到 JNA 或不是 Windows，DarkTitleBar 会静默跳过，
+             界面其余部分不依赖它（可安全删除本依赖 + Delete DarkTitleBar.java）。 -->
+        <dependency>
+            <groupId>net.java.dev.jna</groupId>
+            <artifactId>jna-platform</artifactId>
+            <version>5.14.0</version>
+        </dependency>
+        <!-- 单元测试：算法层是纯 Java，可脱离 JavaFX 直接测试 -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.10.2</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- 打包相关插件显式锁版本：不锁的话会用 Maven 发行版自带的超老默认版本
+                 （例如 Maven 3.8.8 默认 jar 插件是 2.4），换机器/换 Maven 版本就报
+                 "插件依赖无法解析"。锁死版本 = 构建可复现。 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-clean-plugin</artifactId>
+                <version>3.2.0</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>3.3.1</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.3.0</version>
+            </plugin>
+            <!-- 编译插件：锁定 Java 17 字节码 + UTF-8 编码 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+            </plugin>
+            <!-- Surefire：跑 JUnit 5 测试（mvn test） -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
+            </plugin>
+            <!-- JavaFX 运行插件：mvn javafx:run 即可启动主程序 -->
+            <plugin>
+                <groupId>org.openjfx</groupId>
+                <artifactId>javafx-maven-plugin</artifactId>
+                <version>0.0.8</version>
+                <configuration>
+                    <mainClass>org.bioseqstudio.app.Main</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

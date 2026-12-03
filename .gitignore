@@ -1,0 +1,25 @@
+# ---- 构建产物 ----
+target/
+dist/
+dist-*/
+out/
+build/
+
+# ---- IDE ----
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.DS_Store
+
+# ---- 运行与日志 ----
+*.log
+hs_err_pid*.log
+replay_pid*.log
+
+# ---- 文档备份与过程截图（README 只引用 docs/images/）----
+docs/screenshots/
+docs/backup-*/
+docs/redesign-empty.png
+docs/UI改版-*.md
